@@ -1,9 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Usage: ./scripts/preprocessing.sh DATASET [DATASET...]
-if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 DATASET [DATASET...]"
+# Usage: ./scripts/postprocessing.sh [--suffix SUFFIX] DATASET [DATASET...]
+
+SUFFIX=""
+DATASETS=()
+
+# — parse arguments —
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --suffix|-s)
+      if [[ -n "${2:-}" ]]; then
+        SUFFIX="$2"
+        shift 2
+      else
+        echo "Error: --suffix requires an argument"
+        exit 1
+      fi
+      ;;
+    *)
+      DATASETS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [[ ${#DATASETS[@]} -lt 1 ]]; then
+  echo "Usage: $0 [--suffix SUFFIX] DATASET [DATASET...]"
   exit 1
 fi
 
@@ -19,8 +42,12 @@ declare -a SCRIPTS=(
 )
 
 # — loop over every dataset you passed in —
-for DATASET in "$@"; do
-  echo "🔄  Postprocessing of '${DATASET}'"
+for DATASET in "${DATASETS[@]}"; do
+  if [[ -n "${SUFFIX}" ]]; then
+    echo "🔄  Postprocessing of '${DATASET}' with suffix '${SUFFIX}'"
+  else
+    echo "🔄  Postprocessing of '${DATASET}'"
+  fi
 
   CODE_DIR="${PROJECT_ROOT}/code/${DATASET}"
 
@@ -39,13 +66,17 @@ for DATASET in "$@"; do
     eval "$(conda shell.bash hook)"
     conda activate "${ENV_NAME}"
     cd "${CODE_DIR}"
-    python3 "${script}"
+    if [[ -n "${SUFFIX}" ]]; then
+      python3 "${script}" --suffix "${SUFFIX}"
+    else
+      python3 "${script}"
+    fi
   done
 
 done
 
 cat << EOF
 
-🎉  Done! You’ve postprocessed: $*
+🎉  Done! You've postprocessed: ${DATASETS[*]}
 
 EOF

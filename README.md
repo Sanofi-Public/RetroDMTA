@@ -80,7 +80,7 @@ Execute the run script to launch the simulation:
 ```bash
 ./scripts/2_simulation.sh $PATH_TO_SIMULATION_CONFIG
 ```
-This will launch the simulations and store the results in `./experiments/$DATASET/`
+This will launch the simulations and store the results in `./experiments/${SUFFIX}-${DATASET}/` ( or in `./experiments/${DATASET}/` if no SUFFIX is indicated in the simulation config file)
 
 ## 6. [SCRIPT] Postprocessing
 Execute the postprocessing script:

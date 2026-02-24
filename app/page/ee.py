@@ -27,12 +27,20 @@ plt.rcParams.update({
 
 pmas = get_pmas_palette()
 
-def show(base_path, dataset):
+
+def get_data_file(base_path, dataset, filename, suffix):
+    """Helper to get the correct data file path based on suffix."""
+    if suffix:
+        return os.path.join(base_path, f'data/{dataset}/{filename}_{suffix}.parquet')
+    return os.path.join(base_path, f'data/{dataset}/{filename}.parquet')
+
+
+def show(base_path, dataset, suffix=None):
         
     col1, col2 = st.columns(2)
 
     with col1:
-        data_exploitation = pd.read_parquet(os.path.join(base_path, f'data/{dataset}/exploitation.parquet'))
+        data_exploitation = pd.read_parquet(get_data_file(base_path, dataset, 'exploitation', suffix))
         top_categories = natsorted(data_exploitation['top_category'].unique())
         top_category = st.selectbox(
             label = 'Top category',
@@ -41,14 +49,30 @@ def show(base_path, dataset):
         )
 
     with col2:
-        metrics = natsorted([x.split('/')[-1].split('.parquet')[0] for x in glob.glob(os.path.join(base_path, f'data/{dataset}/exploration_*.parquet'))], key=lambda x: get_clean_exploration_metric(x))
+        # Filter exploration metrics based on suffix
+        if suffix:
+            # Match files like exploration_*_6m.parquet
+            all_files = glob.glob(os.path.join(base_path, f'data/{dataset}/exploration_*_{suffix}.parquet'))
+            metrics = natsorted([x.split('/')[-1].replace(f'_{suffix}.parquet', '') for x in all_files], key=lambda x: get_clean_exploration_metric(x))
+        else:
+            # Match files like exploration_*.parquet but exclude those with suffixes
+            all_files = glob.glob(os.path.join(base_path, f'data/{dataset}/exploration_*.parquet'))
+            metrics = []
+            for x in all_files:
+                filename = x.split('/')[-1].replace('.parquet', '')
+                parts = filename.split('_')
+                if len(parts) > 2 and len(parts[-1]) <= 3 and parts[-1].isalnum():
+                    continue
+                metrics.append(filename)
+            metrics = natsorted(metrics, key=lambda x: get_clean_exploration_metric(x))
+        
         metric = st.selectbox(
             label = 'Exploration metric',
             options = metrics,
             format_func = get_clean_exploration_metric
             )
 
-        data_exploration = pd.read_parquet(os.path.join(base_path, f'data/{dataset}/{metric}.parquet'))
+        data_exploration = pd.read_parquet(get_data_file(base_path, dataset, metric, suffix))
 
         if metric == 'exploration_neighborhood_coverage':
             data_exploration['distance_threshold'] = data_exploration['distance_threshold'].round(2)
@@ -86,8 +110,8 @@ def show(base_path, dataset):
     with col4:
         display_project = st.toggle('Plot real scenario', value=False)
         if display_project:
-            project_data_exploration = pd.read_parquet(os.path.join(base_path, f'data/{dataset}/project_exploration.parquet'))
-            project_data_exploitation = pd.read_parquet(os.path.join(base_path, f'data/{dataset}/project_exploitation.parquet'))
+            project_data_exploration = pd.read_parquet(get_data_file(base_path, dataset, 'project_exploration', suffix))
+            project_data_exploitation = pd.read_parquet(get_data_file(base_path, dataset, 'project_exploitation', suffix))
             project_data_exploitation = project_data_exploitation[project_data_exploitation['top_category'] == top_category].copy()
             if metric == 'exploration_neighborhood_coverage':
                 project_data_exploration['exploration_metric'] = project_data_exploration[f'exploration_neighborhood_coverage_{threshold}'].copy()

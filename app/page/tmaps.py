@@ -27,7 +27,8 @@ plt.rcParams.update({
 
 pmas = get_pmas_palette()
 
-def show(base_path, dataset):
+def show(base_path, dataset, suffix=None):
+    # Note: suffix is accepted for consistency but TMAP figures don't use suffix naming
 
     toggle = st.toggle('Display annex', key='toggle_annex')
 

@@ -3,6 +3,7 @@ import gc
 import glob
 import os
 import time
+import argparse
 from dateutil.relativedelta import relativedelta
 from natsort import natsorted
 from multiprocessing import Pool, cpu_count
@@ -29,14 +30,28 @@ pmas = get_pmas_palette()
 pmas_cmap = ListedColormap(pmas)
 binary_cmap = ListedColormap(['#000000', pmas[0]])
 
+# Parse command-line arguments
+parser = argparse.ArgumentParser(description='TMAP postprocessing script.')
+parser.add_argument('--suffix', '-s', type=str, default='', help='Suffix for the experiment directory')
+args = parser.parse_args()
+SUFFIX = args.suffix
+
 t_init = time.time()
 
 # Determine the dataset name from the current working directory
 DATASET = os.getcwd().split('/')[-1]
 
+# Build the experiments and figures paths based on suffix
+if SUFFIX:
+    experiments_path = f'../../experiments/{DATASET}-{SUFFIX}'
+    figures_path = f'../../figures/{DATASET}-{SUFFIX}'
+else:
+    experiments_path = f'../../experiments/{DATASET}'
+    figures_path = f'../../figures/{DATASET}'
+
 # Define base paths for dataset
 data_path = f'../../data/{DATASET}'
-figures_path = f'../../figures/{DATASET}'
+
 
 # Load common config file
 config = load_common_config(f'../../data/common/datasets_config.json')
@@ -181,14 +196,14 @@ def process_strategy_top_category(args):
             )
 
             # Load training data
-            train_df_path = os.path.join(strategy_path, f'replicate_1/{iteration}/train_df.csv')
+            train_df_path = os.path.join(strategy_path, f'replicate_1/{iteration}/train_df.parquet')
             if not os.path.exists(train_df_path):
                 print(f"Train data not found: {train_df_path}")
                 current_date = next_date
                 plt.close(fig)
                 gc.collect()
                 continue
-            train_smiles = pd.read_csv(train_df_path)['SMILES'].values
+            train_smiles = pd.read_parquet(train_df_path)['SMILES'].values
             train_index = tmap_df[tmap_df['SMILES'].isin(train_smiles)]['index'].values
 
             sns.kdeplot(
@@ -199,8 +214,8 @@ def process_strategy_top_category(args):
 
             try:
                 # Load selected pool data
-                selected_pool_path = os.path.join(strategy_path, f'replicate_1/{iteration}/selected_pool_df.csv')
-                selected_smiles = pd.read_csv(selected_pool_path)['SMILES'].values
+                selected_pool_path = os.path.join(strategy_path, f'replicate_1/{iteration}/selected_pool_df.parquet')
+                selected_smiles = pd.read_parquet(selected_pool_path)['SMILES'].values
                 selected_index = tmap_df[tmap_df['SMILES'].isin(selected_smiles)]['index'].values
             except:
                 selected_smiles = []
@@ -208,8 +223,8 @@ def process_strategy_top_category(args):
             
             try:
                 # Load pool data
-                pool_path = os.path.join(strategy_path, f'replicate_1/{iteration}/pool_df.csv')
-                pool_all_smiles = pd.read_csv(pool_path)['SMILES'].values
+                pool_path = os.path.join(strategy_path, f'replicate_1/{iteration}/pool_df.parquet')
+                pool_all_smiles = pd.read_parquet(pool_path)['SMILES'].values
                 pool_all_index = tmap_df[tmap_df['SMILES'].isin(pool_all_smiles)]['index'].values
 
             except:
@@ -328,11 +343,11 @@ def process_strategy_top_category(args):
 
             # Define paths
             png_dir = os.path.join(
-                '../../figures', DATASET, 'tmap_iterative', 'png',
+                figures_path, 'tmap_iterative', 'png',
                 top_category, experiment
             )
             svg_dir = os.path.join(
-                '../../figures', DATASET, 'tmap_iterative', 'svg',
+                figures_path, 'tmap_iterative', 'svg',
                 top_category, experiment
             )
             os.makedirs(png_dir, exist_ok=True)
@@ -357,7 +372,7 @@ def process_strategy_top_category(args):
 
 print(f"[{get_time()}]  ⚙️  Generation of iterative TMAPs")
 
-strategy_paths = sorted(glob.glob(f'../../experiments/{DATASET}/*'))
+strategy_paths = sorted(glob.glob(f'{experiments_path}/*'))
 tasks = list(product(top_categories, strategy_paths))
 
 # Determine the number of processes to use
@@ -374,7 +389,7 @@ for top_category in top_categories[:1]:
     top_index = tmap_df[tmap_df[top_category] == 1]['index'].values
     top_smiles = tmap_df[tmap_df[top_category] == 1]['SMILES'].values
 
-    strategy_paths = sorted(glob.glob(f'../../experiments/{DATASET}/*'))
+    strategy_paths = sorted(glob.glob(f'{experiments_path}/*'))
 
     for strategy_path in strategy_paths[:1]:
 
@@ -385,8 +400,8 @@ for top_category in top_categories[:1]:
 
         t0 = time.time()
 
-        final_train_smiles = pd.read_csv(natsorted(glob.glob(os.path.join(strategy_path, f'replicate_1/*/train_df.csv')))[-1])['SMILES'].values
-        final_selected_smiles = pd.read_csv(natsorted(glob.glob(os.path.join(strategy_path, f'replicate_1/*/selected_train_df.csv')))[-1])['SMILES'].values
+        final_train_smiles = pd.read_parquet(natsorted(glob.glob(os.path.join(strategy_path, f'replicate_1/*/train_df.parquet')))[-1])['SMILES'].values
+        final_selected_smiles = pd.read_parquet(natsorted(glob.glob(os.path.join(strategy_path, f'replicate_1/*/selected_train_df.parquet')))[-1])['SMILES'].values
 
         final_smiles = np.concatenate([final_train_smiles, final_selected_smiles])
         final_index = tmap_df[tmap_df['SMILES'].isin(final_smiles)]['index'].values

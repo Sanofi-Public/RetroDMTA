@@ -27,16 +27,43 @@ plt.rcParams.update({
 
 pmas = get_pmas_palette()
 
-def show(base_path, dataset):
 
-    metrics = natsorted([x.split('/')[-1].split('.parquet')[0] for x in glob.glob(os.path.join(base_path, f'data/{dataset}/exploration_*.parquet'))], key=lambda x: get_clean_exploration_metric(x))
+def get_data_file(base_path, dataset, filename, suffix):
+    """Helper to get the correct data file path based on suffix."""
+    if suffix:
+        return os.path.join(base_path, f'data/{dataset}/{filename}_{suffix}.parquet')
+    return os.path.join(base_path, f'data/{dataset}/{filename}.parquet')
+
+
+def show(base_path, dataset, suffix=None):
+
+    # Filter exploration metrics based on suffix
+    if suffix:
+        # Match files like exploration_*_6m.parquet
+        all_files = glob.glob(os.path.join(base_path, f'data/{dataset}/exploration_*_{suffix}.parquet'))
+        metrics = natsorted([x.split('/')[-1].replace(f'_{suffix}.parquet', '') for x in all_files], key=lambda x: get_clean_exploration_metric(x))
+    else:
+        # Match files like exploration_*.parquet but exclude those with suffixes (containing _ before .parquet after the metric name)
+        all_files = glob.glob(os.path.join(base_path, f'data/{dataset}/exploration_*.parquet'))
+        # Filter out files that have an underscore followed by a suffix pattern
+        metrics = []
+        for x in all_files:
+            filename = x.split('/')[-1].replace('.parquet', '')
+            # Check if this is likely a suffixed file by checking if it ends with _something short
+            parts = filename.split('_')
+            # If last part is short (like "6m") and there are more than 2 parts, it's likely suffixed
+            if len(parts) > 2 and len(parts[-1]) <= 3 and parts[-1].isalnum():
+                continue  # Skip suffixed files
+            metrics.append(filename)
+        metrics = natsorted(metrics, key=lambda x: get_clean_exploration_metric(x))
+    
     metric = st.selectbox(
         label = 'Exploration metric',
         options = metrics,
         format_func = get_clean_exploration_metric
     )
 
-    data = pd.read_parquet(os.path.join(base_path, f'data/{dataset}/{metric}.parquet'))
+    data = pd.read_parquet(get_data_file(base_path, dataset, metric, suffix))
 
     if metric == 'exploration_neighborhood_coverage':
         data['distance_threshold'] = data['distance_threshold'].round(2)
@@ -77,7 +104,7 @@ def show(base_path, dataset):
     with col5:
         display_project = st.toggle('Plot real scenario', value=False)
         if display_project:
-            project_data = pd.read_parquet(os.path.join(base_path, f'data/{dataset}/project_exploration.parquet'))
+            project_data = pd.read_parquet(get_data_file(base_path, dataset, 'project_exploration', suffix))
             if metric == 'exploration_neighborhood_coverage':
                 project_data['exploration_metric'] = project_data[f'exploration_neighborhood_coverage_{threshold}'].copy()
             elif metric == 'exploration_circles':

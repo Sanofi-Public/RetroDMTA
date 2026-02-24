@@ -73,7 +73,11 @@ def main(global_config_path, run_config_path):
                                         model_log = 'MODEL' + '_' + config_data['EXPERIMENT_PARAMS']['model_name'] + '_' + config_data['EXPERIMENT_PARAMS']['uncertainty_strategy']
                                         batchsize_log = ('BS' + '_' + str(batch_size)).replace('.', '')
                                         log_name = f'{batchsize_log}-{model_log}-{strategy_type}-{strategy}'
-                                        log_base_path = f'../experiments/{dataset}/{log_name}/'
+                                        suffix = config_data['SUFFIX']
+                                        if len(suffix) != 0:
+                                            log_base_path = f'../experiments/{dataset}-{suffix}/{log_name}/'
+                                        else:
+                                            log_base_path = f'../experiments/{dataset}/{log_name}/'
 
                                         exp = Experiment(
                                             experiment_id = get_time(), 
@@ -88,11 +92,13 @@ def main(global_config_path, run_config_path):
                                             greediverse__threshold = greediverse_threshold,
                                             ratio__epsilon = ratio_epsilon,
                                             desired_diversity__threshold = desired_diversity_threshold,
+                                            replicate = replicate,
                                             **config_data['EXPERIMENT_PARAMS']
                                         )
                                         
                                         # Iterate over each iteration in the experiment
                                         iterations = 0
+
                                         while exp.current_date < pd.to_datetime(final_date):
                                             try:
                                                 t0 = time.time()  # Start timing the iteration

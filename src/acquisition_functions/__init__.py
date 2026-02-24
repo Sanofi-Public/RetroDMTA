@@ -3,7 +3,7 @@ from .desirability import desirability, desirability_wAD
 from .uncertainty import uncertainty
 # from .ucb import ucb
 from .kmeans import kmeans
-from .kmedoids import kmedoids
+# from .kmedoids import kmedoids
 from .harmonic import harmonic
 from .coverage import coverage
 from .desired_coverage import desired_coverage
@@ -29,7 +29,7 @@ def get_strategies_dict():
         'desirability': desirability,
         'uncertainty': uncertainty,
         'kmeans': kmeans,
-        'kmedoids': kmedoids,
+        # 'kmedoids': kmedoids,
         'harmonic': harmonic,
         'coverage': coverage,
         'desired_coverage': desired_coverage,

@@ -19,6 +19,18 @@ plt.rcParams.update({
     'axes.grid': False,             # Show grid
 })
 
+def get_available_suffixes(base_path, dataset):
+    """Get available suffixes for a dataset from experiments folder."""
+    experiment_dirs = glob(os.path.join(base_path, 'experiments', f'{dataset}-*'))
+    suffixes = []
+    for exp_dir in experiment_dirs:
+        dir_name = os.path.basename(exp_dir)
+        if dir_name.startswith(f'{dataset}-'):
+            suffix = dir_name[len(dataset)+1:]
+            suffixes.append(suffix)
+    return natsorted(suffixes)
+
+
 def main():
 
     st.set_page_config('Visualization App', layout="wide")
@@ -29,6 +41,20 @@ def main():
         label = 'Dataset',
         options = natsorted([path.split('/')[-1] for path in glob(os.path.join(base_path, 'data/*')) if 'raw' not in path and 'common' not in path])
         )
+
+    # Get available suffixes for the selected dataset
+    available_suffixes = get_available_suffixes(base_path, dataset)
+    
+    if available_suffixes:
+        suffix_options = ['(none)'] + available_suffixes
+        selected_suffix = st.sidebar.selectbox(
+            label = 'Experiment Suffix',
+            options = suffix_options,
+            index = 0
+        )
+        suffix = None if selected_suffix == '(none)' else selected_suffix
+    else:
+        suffix = None
 
     tab = st.sidebar.radio(
         label = "**Tab**", 
@@ -43,17 +69,17 @@ def main():
             )
 
     if tab == 'Exploratory Data Analysis':
-        eda.show(base_path, dataset)
+        eda.show(base_path, dataset, suffix)
     elif tab == 'Exploitation':
-        exploitation.show(base_path, dataset)
+        exploitation.show(base_path, dataset, suffix)
     elif tab == 'Exploration':
-        exploration.show(base_path, dataset)
+        exploration.show(base_path, dataset, suffix)
     elif tab == 'Exploitation / Exploration trade-off':
-        ee.show(base_path, dataset)
+        ee.show(base_path, dataset, suffix)
     elif tab == 'TMAPs':
-        tmaps.show(base_path, dataset)
+        tmaps.show(base_path, dataset, suffix)
     elif tab == 'Interactive TMAP':
-        interactive_tmaps.show(base_path, dataset)
+        interactive_tmaps.show(base_path, dataset, suffix)
 
 if __name__ == "__main__":
     main()

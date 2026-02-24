@@ -10,7 +10,7 @@ import pandas as pd
 from skfp.fingerprints import ECFPFingerprint, MACCSFingerprint, AtomPairFingerprint, MHFPFingerprint
 
 # ML
-from models import RandomForestRegressorWithUncertainty, LGBMRegressorWithUncertainty, XGBRegressorWithUncertainty, TanimotoGPRegressor
+from models import RandomForestRegressorWithUncertainty, LGBMRegressorWithUncertainty, XGBRegressorWithUncertainty
 
 # Custom
 from utils import sum_values
@@ -30,6 +30,7 @@ class Experiment:
                  blueprint_path: str, 
                  log_path: str,
                  timestep: int = 1, 
+                 memory: int = None,
                  training_threshold: int = 100, 
                  scoring: str = 'geometric',
                  utility_quantile: float = 1.0,
@@ -37,13 +38,13 @@ class Experiment:
                  uncertainty_strategy: str = 'std',
                  n_bootstrap: int = 100,
                  fingerprints = [
-                     ECFPFingerprint(fp_size=2048, radius=2, include_chirality=True, count=True, n_jobs=-1),
-                     MACCSFingerprint(count=True, n_jobs=-1)
+                     ECFPFingerprint(fp_size=2048, radius=2, include_chirality=True, count=True, n_jobs=-1)
                      ],
                  greediverse__lambda: float = 0.5,
                  greediverse__threshold: float = 0.65,
                  ratio__epsilon : float = 0.95,
-                 desired_diversity__threshold: float = 0.7
+                 desired_diversity__threshold: float = 0.7,
+                 replicate: int = None
                  ):
         
         valid_models = ['rf', 'xgb', 'lgbm', 'gp']
@@ -72,6 +73,7 @@ class Experiment:
         self.final_date = pd.to_datetime(final_date)
         self.current_date = self.initial_date
         self.timestep = timestep
+        self.memory = memory
 
         self.strategies_dict = get_strategies_dict()
         self.scoring = scoring
@@ -81,7 +83,7 @@ class Experiment:
             'L': sigmoid_LTB,
             'V': sigmoid_INT
             }
-    
+
         self.training_threshold = training_threshold
         self.model_name = model_name
         self.uncertainty_strategy = uncertainty_strategy
@@ -92,6 +94,8 @@ class Experiment:
         self.blueprint = pd.read_csv(self.blueprint_path)
         self.properties = self.blueprint['PROPERTIES'].unique()
         self.weight_dict = dict(zip(self.blueprint['PROPERTIES'], self.blueprint['WEIGHT']))
+        self.main_property = self.blueprint.loc[self.blueprint['WEIGHT'].idxmax()]['PROPERTIES']
+        self.main_trend = self.blueprint.loc[self.blueprint['WEIGHT'].idxmax()]['TREND']
 
         self.data_path = data_path
         self.initial_data = pd.read_csv(self.data_path)
@@ -126,13 +130,13 @@ class Experiment:
         self.train_df = self.data[self.data['DATE'] < self.initial_date].drop(columns='DATE').groupby(by=['SMILES', 'CPD_ID', 'SERIES_ID']).mean().reset_index()
         self.train_df['strategy'] = 'initial'
         self.train_df['iteration'] = self.iteration 
-        # self.train_df.to_csv(os.path.join(self.iteration_path, 'train_df.csv'), index=False)
         self.train_counts = self.train_df.drop(columns=['SMILES', 'CPD_ID', 'SERIES_ID', 'iteration', 'strategy']).count()
 
         if self.train_counts.max() < self.training_threshold:
             print(f'⚠️  {self.experiment_id} No property has enough data to start the selection process. Training threshold is set to {self.training_threshold} but the most documented property has {self.train_counts.max()} data points.')
 
         self.smiles_pool = np.array([])
+        self.replicate = replicate
 
         # Acquisition functions parameters
         self.greediverse__lambda = greediverse__lambda
@@ -140,6 +144,7 @@ class Experiment:
         self.ratio__epsilon = ratio__epsilon
         self.desired_diversity__threshold = desired_diversity__threshold
         self.batch_sizes = {}
+        self.pool_appearance = {}
 
     def get_next_data(self):
 
@@ -173,10 +178,16 @@ class Experiment:
         self.iteration += 1
         self.current_date = self.next_date
 
+        # Update pool appearance
+        for smiles in self.smiles_next:
+            if smiles not in self.pool_appearance:
+                self.pool_appearance[smiles] = self.iteration
+
         # Save the train dataframe
         self.iteration_path = os.path.join(self.log_path, str(self.iteration))
         os.makedirs(self.iteration_path, exist_ok=True)
-        self.train_df.to_csv(os.path.join(self.iteration_path, 'train_df.csv'), index=False)
+        # self.train_df.to_csv(os.path.join(self.iteration_path, 'train_df.csv'), index=False)
+        self.train_df.to_parquet(os.path.join(self.iteration_path, 'train_df.parquet'), index=False, compression='zstd')
 
         # Extract the good molecules in train based on the experimental values
         experimental_df = self.train_df.copy()
@@ -244,11 +255,11 @@ class Experiment:
             y_train = self.train_dict[prop]['y_train']
 
             if self.model_name == 'rf':
-                estimator = RandomForestRegressorWithUncertainty(uncertainty_method=self.uncertainty_strategy, n_bootstrap_samples=self.n_bootstrap)
+                estimator = RandomForestRegressorWithUncertainty(uncertainty_method=self.uncertainty_strategy, n_bootstrap_samples=self.n_bootstrap, random_state=self.replicate)
             elif self.model_name == 'lgbm':
-                estimator = LGBMRegressorWithUncertainty(uncertainty_method=self.uncertainty_strategy, n_bootstrap_samples=self.n_bootstrap)
+                estimator = LGBMRegressorWithUncertainty(uncertainty_method=self.uncertainty_strategy, n_bootstrap_samples=self.n_bootstrap, random_state=self.replicate)
             elif self.model_name == 'xgb':
-                estimator = XGBRegressorWithUncertainty(uncertainty_method=self.uncertainty_strategy, n_bootstrap_samples=self.n_bootstrap)
+                estimator = XGBRegressorWithUncertainty(uncertainty_method=self.uncertainty_strategy, n_bootstrap_samples=self.n_bootstrap, random_state=self.replicate)
             elif self.model_name == 'gp':
                 estimator = TanimotoGPRegressor(uncertainty_method=self.uncertainty_strategy)
 
@@ -263,6 +274,14 @@ class Experiment:
         if len(self.smiles_pool) != 0:
 
             self.pool_df['SMILES'] = self.smiles_pool
+            self.pool_df['appearance_iteration'] = self.pool_df['SMILES'].map(self.pool_appearance)
+
+        if self.memory != None:
+            self.pool_df = self.pool_df[self.pool_df['appearance_iteration'] >= self.iteration - self.memory]
+            self.smiles_pool = self.pool_df['SMILES'].values
+
+        if len(self.pool_df) != 0:
+
             X_pool = np.vstack(self.pool_df.merge(self.fingerprint_df[['SMILES', 'fingerprint']], on='SMILES')['fingerprint'].values)
 
             columns_to_add_first = {}
@@ -331,7 +350,8 @@ class Experiment:
             self.pool_df['geometric_predicted_score'] = self.pool_df.filter(regex='^geometric_predicted_').prod(axis=1)**(1/total_weight)
             self.pool_df['arithmetic_predicted_score'] = self.pool_df.filter(regex='^arithmetic_predicted_').sum(axis=1)/total_weight
 
-        self.pool_df.to_csv(os.path.join(self.iteration_path, 'pool_df.csv'), index=False)
+        # self.pool_df.to_csv(os.path.join(self.iteration_path, 'pool_df.csv'), index=False)
+        self.pool_df.to_parquet(os.path.join(self.iteration_path, 'pool_df.parquet'), index=False, compression='zstd')
 
     
     def select_molecules(self, selection_strategies, batch_sizes):
@@ -340,7 +360,7 @@ class Experiment:
         self.selected_pool_df = pd.DataFrame()
         self.selected_train_df = pd.DataFrame()
 
-        if len(self.smiles_pool) != 0:
+        if len(self.pool_df) != 0:
 
             for selection_strategy, batch_size in zip(selection_strategies, batch_sizes):
                 
@@ -374,5 +394,7 @@ class Experiment:
             self.train_df = pd.concat([self.train_df, self.selected_train_df])
             self.batch_sizes[self.iteration] = batch_sizes
 
-        self.selected_pool_df.to_csv(os.path.join(self.iteration_path, 'selected_pool_df.csv'), index=False)
-        self.selected_train_df.to_csv(os.path.join(self.iteration_path, 'selected_train_df.csv'), index=False) 
+        # self.selected_pool_df.to_csv(os.path.join(self.iteration_path, 'selected_pool_df.csv'), index=False)
+        self.selected_pool_df.to_parquet(os.path.join(self.iteration_path, 'selected_pool_df.parquet'), index=False, compression='zstd')
+        # self.selected_train_df.to_csv(os.path.join(self.iteration_path, 'selected_train_df.csv'), index=False)
+        self.selected_train_df.to_parquet(os.path.join(self.iteration_path, 'selected_train_df.parquet'), index=False, compression='zstd') 

@@ -28,7 +28,8 @@ plt.rcParams.update({
 pmas = get_pmas_palette()
 
 
-def show(base_path, dataset):
+def show(base_path, dataset, suffix=None):
+    # Note: suffix is accepted for consistency but EDA figures don't use suffix naming
     tab1, tab2, tab3, tab4, tab5 = st.tabs(['Timeline', 'Assays distributions', 'Correlations', 'Endpoints distributions', 'Experimental desirability'])
 
     with tab1:

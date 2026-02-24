@@ -589,16 +589,19 @@ def get_bemis_murcko_scaffold(smiles):
     if not mol:
         print(f"Warning: Could not parse SMILES '{smiles}'")
         return None
-    scaffold = MurckoScaffold.MakeScaffoldGeneric(mol)
-    if not scaffold:
+    try:
+        scaffold = MurckoScaffold.MakeScaffoldGeneric(mol)
+    except:
         return None
     # Convert the scaffold molecule back to a canonical SMILES string.
     return Chem.MolToSmiles(scaffold, canonical=True)
 
 
 def compute_BMScaffoldCoverage(smis, subset_smis):
-    scaffolds = np.unique([get_bemis_murcko_scaffold(smi) for smi in smis])
-    subset_scaffolds = np.unique([get_bemis_murcko_scaffold(smi) for smi in subset_smis])
+    scaffold_list = [get_bemis_murcko_scaffold(smi) for smi in smis]
+    scaffolds = np.unique([scaffold for scaffold in scaffold_list if scaffold is not None])
+    subset_scaffold_list = [get_bemis_murcko_scaffold(smi) for smi in subset_smis]
+    subset_scaffolds = np.unique([scaffold for scaffold in subset_scaffold_list if scaffold is not None])
     coverage_BM = len(subset_scaffolds) / len(scaffolds)
     return coverage_BM
 

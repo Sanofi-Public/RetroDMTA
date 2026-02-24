@@ -13,7 +13,7 @@ class RandomForestRegressorWithUncertainty:
     def fit(self, X, y):
 
         if self.uncertainty_method == 'std':
-            model = RandomForestRegressor(n_jobs=-1, random_state=42, **self.params)
+            model = RandomForestRegressor(n_jobs=-1, **self.params)
             model.fit(X, y)
             self.model = model
             self.estimators_ = model.estimators_
@@ -21,7 +21,7 @@ class RandomForestRegressorWithUncertainty:
         elif self.uncertainty_method == 'bootstrap':
             for _ in range(self.n_bootstrap_samples):
                 X_resampled, y_resampled = resample(X, y)
-                model = RandomForestRegressor(n_jobs=-1, random_state=42, **self.params)
+                model = RandomForestRegressor(n_jobs=-1, **self.params)
                 model.fit(X_resampled, y_resampled)
                 self.bootstrap_models_.append(model)
 

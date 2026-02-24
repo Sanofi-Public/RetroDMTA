@@ -1,0 +1,91 @@
+{
+    "DATASETS": [
+        "FXA",
+        "MMP8",
+        "PPARD",
+        "RENIN"
+    ],
+    "BATCH_SIZE": [
+        0.5
+    ],
+    "STRATEGY_TYPE": [
+        "pure"
+    ],
+    "STRATEGIES": [
+        {
+            "oracle": 1
+        },
+        {
+            "desirability": 10
+        },
+        {
+            "desirability_wAD": 10
+        },
+        {
+            "uncertainty": 10
+        },
+        {
+            "kmeans": 10
+        },
+        {
+            "similarity": 1
+        },
+        {
+            "best_similarity": 1
+        },
+        {
+            "dissimilarity": 1
+        },
+        {
+            "best_dissimilarity": 1
+        },
+        {
+            "spread": 1
+        },
+        {
+            "desired_spread": 10
+        },
+        {
+            "gra": 10
+        },
+        {
+            "topsis": 10
+        },
+        {
+            "greediverse_1_065": 10
+        },
+        {
+            "greediverse_10_065": 10
+        },
+        {
+            "greediverse_1_075": 10
+        },
+        {
+            "greediverse_10_075": 10
+        },
+        {
+            "ratio_095": 10
+        },
+        {
+            "harmonic": 10
+        },
+        {
+            "coverage": 1
+        },
+        {
+            "random": 100
+        },
+        {
+            "desired_coverage": 10
+        }
+    ],
+    "EXPERIMENT_PARAMS": {
+        "training_threshold": 100,
+        "scoring": "geometric",
+        "utility_quantile": 1,
+        "model_name": "rf",
+        "uncertainty_strategy": "std",
+        "n_bootstrap": 50
+    },
+    "SUFFIX": ""
+}
